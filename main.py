@@ -181,6 +181,10 @@ class FinanceManagerApp:
 		description = self.description_entry.get()
 		amount = self.amount_entry.get()
 		category = self.category_combobox.get()
+		date = self.validate_date(self.date_entry.get())
+
+		if date is None:
+			return
 
 		#check to see if entry exists in options
 		entryExists = any(entry == category for entry in options)
@@ -209,11 +213,12 @@ class FinanceManagerApp:
 			messagebox.showerror("Error", "Amount must be greater than zero.")
 			return
 
-		expense = Expense(description, amount, category)
+		expense = Expense(date, description, amount, category)
 		self.expenses.append(expense)
-		self.tree.insert('', tk.END, values=(description, f"${amount:.2f}", category))
+		self.tree.insert('', tk.END, values=(date, description, f"${amount:.2f}", category))
 		self.description_entry.delete(0, tk.END)
 		self.amount_entry.delete(0, tk.END)
+		self.date_entry.delete(0, tk.END)
 		self.save_data()
 		self.update_button_states()
 
@@ -372,6 +377,9 @@ class FinanceManagerApp:
 		edit_window.resizable(False, False)
 
 		#build UI in the dialog window
+		date_entry = tk.Entry(edit_window, bd=1)
+		date_entry.insert(0, current_expense.date)
+
 		desc_entry = tk.Entry(edit_window, bd=1)
 		desc_entry.insert(0, current_expense.description)
 
@@ -390,11 +398,18 @@ class FinanceManagerApp:
 		tk.Label(edit_window, text="Category").grid(row=2, column=0, sticky=tk.W)
 		category_combobox.grid(row=2, column=1, sticky=tk.W)
 
+		tk.Label(edit_window, text="Date").grid(row=3, column=0, sticky=tk.W)
+		date_entry.grid(row=3, column=1, sticky=tk.W)
+
 		#handler to save_changes and update the entry
 		def save_changes():
 			new_description = desc_entry.get().strip()
 			new_amount = amount_entry.get().strip()
 			new_category = category_combobox.get().strip()
+			new_date = self.validate_date(date_entry.get().strip(), parent=edit_window)
+
+			if new_date is None:
+				return
 
 			if not new_description or not new_amount or not new_category:
 				messagebox.showerror("Error", "All fields must be filled out.", parent=edit_window)
@@ -417,11 +432,12 @@ class FinanceManagerApp:
 				with open("categories.json", "w") as newData:
 					json.dump(options, newData)
 
+			current_expense.date = new_date
 			current_expense.description = new_description
 			current_expense.amount = new_amount
 			current_expense.category = new_category
 
-			self.tree.item(item_id, values=(new_description, f"${new_amount:.2f}", new_category))
+			self.tree.item(item_id, values=(new_date, new_description, f"${new_amount:.2f}", new_category))
 			self.save_data()
 			edit_window.destroy()
 
@@ -430,8 +446,8 @@ class FinanceManagerApp:
 		save_button = tk.Button(edit_window, text="Save", command=save_changes)
 		edit_window.bind('<Return>', (lambda e, save_button=save_button: save_button.invoke()))
 		edit_window.bind('<Escape>', lambda e: edit_window.destroy())
-		save_button.grid(row=3, column=1, sticky=tk.W, padx=(0,rightPad))
-		cancel_button.grid(row=3, column=0, sticky=tk.E, padx=(rightPad, 0))
+		save_button.grid(row=4, column=1, sticky=tk.W, padx=(0,rightPad))
+		cancel_button.grid(row=4, column=0, sticky=tk.E, padx=(rightPad, 0))
 		desc_entry.focus_set()
 
 
@@ -495,7 +511,7 @@ class FinanceManagerApp:
 		for row_index, item_id in to_restore:
 			expense = self.deleted_expenses.pop(row_index)
 			self.expenses.append(expense)
-			self.tree.insert('', tk.END, values=(expense.description, f"${expense.amount:.2f}", expense.category))
+			self.tree.insert('', tk.END, values=(expense.date, expense.description, f"${expense.amount:.2f}", expense.category))
 			self.restore_window.tree.delete(item_id)
 
 		# save and update process similar to add_expense process
@@ -521,7 +537,8 @@ class FinanceManagerApp:
 		cancel_button.grid(row=1, column=1, padx=10, pady=10)
 
 		# Sets up treeview for displaying recycle bin of deleted items
-		self.restore_window.tree = ttk.Treeview(self.restore_window, columns=("Description", "Amount", "Category"), show="headings")
+		self.restore_window.tree = ttk.Treeview(self.restore_window, columns=("Date", "Description", "Amount", "Category"), show="headings")
+		self.restore_window.tree.heading("Date", text="Date")
 		self.restore_window.tree.heading("Description", text="Description")
 		self.restore_window.tree.heading("Amount", text="Amount")
 		self.restore_window.tree.heading("Category", text="Category")
@@ -533,7 +550,7 @@ class FinanceManagerApp:
 
 		# populates the treeview table similar to display_all_expenses
 		for expense in self.deleted_expenses:
-			self.restore_window.tree.insert('', tk.END, values=(expense.description, f"${expense.amount:.2f}", expense.category))
+			self.restore_window.tree.insert('', tk.END, values=(expense.date, expense.description, f"${expense.amount:.2f}", expense.category))
 		return
 
 	def validate_date(self, user_input, parent=None):
