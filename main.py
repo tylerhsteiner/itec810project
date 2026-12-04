@@ -66,7 +66,12 @@ class FinanceManagerApp:
 	def setup_ui(self):
 		#function to sort the treeview by column when clicking on heading
 		def sort_treeview(tree, col, descending):
-			myData = [(tree.set(item, col), item) for item in tree.get_children('')]
+			#Amount column is handled separately so sorting is done on underlying value instead of on string value
+			if col == "Amount":
+				myData = [(self.tree_expense_map[item].amount, item) for item in tree.get_children('')]
+			else:
+				myData = [(tree.set(item, col), item) for item in tree.get_children('')]
+				
 			myData.sort(reverse=descending)
 			for index, (val, item) in enumerate(myData):
 				tree.move(item, '', index)
