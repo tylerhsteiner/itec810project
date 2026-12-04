@@ -21,6 +21,7 @@ class FinanceManagerApp:
 		self.root = root
 		self.root.title("Personal Finance Manager")
 		self.expenses = []
+		self.tree_expense_map = {} #necessary to map the tree id to the expense object so sorting doesn't mess up delete/edit
 		self.load_data()
 
 		self.deleted_expenses = []
@@ -43,6 +44,13 @@ class FinanceManagerApp:
 		#it's a bit of a hack, but realistically, vertically is the only direction
 		#one might need to resize it.
 		self.root.resizable(False, True)
+
+	#this is a shared function for inserting expenses to make sure that the expense is also aded to the tree<->expense map.
+	#VERY IMPORTANT TO ONLY USE THIS FUNCTION TO INSERT NEW EXPENSES
+	def insert_expense_row(self, expense):
+		item_id = self.tree.insert('', tk.END, values=(expense.date, expense.description, f"${expense.amount:.2f}", expense.category))
+		self.tree_expense_map[item_id] = expense
+		
 
 	#called when edit categories window is closed
 	def onWindowClose(self,myCategories):
@@ -215,7 +223,7 @@ class FinanceManagerApp:
 
 		expense = Expense(date, description, amount, category)
 		self.expenses.append(expense)
-		self.tree.insert('', tk.END, values=(date, description, f"${amount:.2f}", category))
+		self.insert_expense_row(expense)
 		self.description_entry.delete(0, tk.END)
 		self.amount_entry.delete(0, tk.END)
 		self.date_entry.delete(0, tk.END)
@@ -364,8 +372,7 @@ class FinanceManagerApp:
 
 		#Gets the values of the selected item
 		item_id = selected_items[0]
-		row_index = self.tree.index(item_id)
-		current_expense = self.expenses[row_index]
+		current_expense = self.tree_expense_map[item_id]
 		#Creates a new window for the edit dialog
 		edit_window = tk.Toplevel(self.root)
 		edit_window.title("Edit Expense")
@@ -459,25 +466,12 @@ class FinanceManagerApp:
 			messagebox.showwarning("Warning", "Please select a valid expense to delete.")
 			return
 
-		# Figures out the row index of each of the selected item(s)
-		item_indices_to_delete = []
-		for item_id in selected_items:
-			row_index = self.tree.index(item_id)
-			item_indices_to_delete.append(row_index)
-
-		# this reverses the order of the items_to_delete list so that when items are deleted from the list, the indices of the remaining items are not affected. 
-		# VERY IMPORTANT STEP!!!
-		item_indices_to_delete.sort(reverse=True)
-
-		# delete from the data list, which is separate from the treeview table
-		for item in item_indices_to_delete:
-			# add the deleted expense to the deleted_expenses list before deleting
-			self.deleted_expenses.append(self.expenses[item])
-			del self.expenses[item]
-
-		# delete visually from the treeview table
-		for i in selected_items:
-			self.tree.delete(i)
+		#for each selected item, deletes object from map, expenses, and tree view
+		for item in selected_items:
+			curr_expense = self.tree_expense_map.pop(item)
+			self.deleted_expenses.append(curr_expense)
+			self.expenses.remove(curr_expense)
+			self.tree.delete(item)
 
 		self.save_data()
 
@@ -503,7 +497,7 @@ class FinanceManagerApp:
 			row_index = self.restore_window.tree.index(item_id)
 			to_restore.append((row_index, item_id))
 		
-		# Similar to delete, sort reverse by index to prevent shifting on deleting
+		# sort reverse by index to prevent shifting on on restore
 		to_restore.sort(reverse=True, key=lambda x: x[0])
 
 		# adds the restored expense back into the main list and the main treeview table
@@ -511,7 +505,7 @@ class FinanceManagerApp:
 		for row_index, item_id in to_restore:
 			expense = self.deleted_expenses.pop(row_index)
 			self.expenses.append(expense)
-			self.tree.insert('', tk.END, values=(expense.date, expense.description, f"${expense.amount:.2f}", expense.category))
+			self.insert_expense_row(expense)
 			self.restore_window.tree.delete(item_id)
 
 		# save and update process similar to add_expense process
@@ -600,7 +594,7 @@ class FinanceManagerApp:
 
 	def display_all_expenses(self):
 		for expense in self.expenses:
-			self.tree.insert('', tk.END, values=(expense.date, expense.description, f"${expense.amount:.2f}", expense.category))
+			self.insert_expense_row(expense)
 
 	def get_category_totals(self):
 		category_totals = {}
